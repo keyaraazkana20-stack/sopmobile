@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SOP MOBILE ONLINE</title>
+
+<style>
+body{
+    font-family: Arial, sans-serif;
+    background:#f4f6f9;
+    margin:0;
+    padding:15px;
+}
+h2{text-align:center;}
+
+.container{
+    background:white;
+    padding:15px;
+    border-radius:10px;
+    box-shadow:0 3px 8px rgba(0,0,0,0.1);
+    margin-bottom:15px;
+}
+
+input, select{
+    width:100%;
+    padding:8px;
+    margin:6px 0;
+    border-radius:6px;
+    border:1px solid #ccc;
+}
+
+button{
+    padding:10px;
+    border:none;
+    border-radius:6px;
+    cursor:pointer;
+    margin-top:6px;
+    font-size:13px;
+    width:100%;
+}
+
+.add-btn{background:#2ecc71;color:white;}
+.upload-btn{background:#f39c12;color:white;}
+.view-btn{background:#3498db;color:white;margin-left:5px;}
+.video-btn{background:#9b59b6;color:white;margin-left:5px;}
+.search-box{margin-bottom:10px;}
+
+.sop-item{
+    padding:10px;
+    border-radius:8px;
+    margin-bottom:8px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+}
+
+.category-REGULER{background:#e8f9f1;}
+.category-LOWFREQUENSI{background:#fff4e5;}
+.category-ABNORMALWORK{background:#ffeaea;}
+
+.title{font-weight:bold;}
+small{font-size:11px;}
+</style>
+</head>
+
+<body>
+
+<h2>📘 SOP MOBILE ONLINE</h2>
+
+<div class="container">
+<h3>Tambah SOP</h3>
+
+<input type="text" id="judul" placeholder="Judul SOP">
+
+<select id="kategori">
+    <option value="REGULER">REGULER</option>
+    <option value="LOW FREKUENSI">LOW FREKUENSI</option>
+    <option value="ABNORMAL WORK">ABNORMAL WORK</option>
+</select>
+
+<input type="file" id="pdfFile" accept="application/pdf">
+<button class="upload-btn" onclick="uploadPDF()">Upload PDF</button>
+<small id="uploadStatus"></small>
+
+<input type="text" id="linkPdf" placeholder="Link PDF Google Drive (otomatis)" readonly>
+<input type="text" id="linkVideo" placeholder="Link Video (Opsional)">
+
+<button class="add-btn" onclick="tambahSOP()">Tambah SOP</button>
+</div>
+
+<div class="container">
+<h3>Daftar SOP</h3>
+<input type="text" id="searchInput" class="search-box" placeholder="🔍 Cari SOP..." onkeyup="tampilkanSOP()">
+<div id="listSOP"></div>
+</div>
+
+<script>
+// ================= API DARI KAMU =================
+const API_DATA_URL = "https://script.google.com/macros/s/AKfycbzGC2BLvJPySlsCq9Fooo4mr7kDrx7hjK5tC2dKlx9lVBj80kWlM9kENFAVWTiHV008/exec";
+const API_UPLOAD_URL = "https://script.google.com/macros/s/AKfycbwIyfZ6BZ-GF8Gk-VOt6VdGRTGD3Lv0zx1Wdnf41WhvCaVeV-NhDq_61ETxRH9eEMnz/exec";
+// ================================================
+
+let dataSOP = [];
+
+// ===== UPLOAD PDF (BASE64) =====
+function uploadPDF(){
+    const fileInput = document.getElementById("pdfFile");
+    const status = document.getElementById("uploadStatus");
+
+    if(!fileInput.files.length){
+        status.innerText = "❌ Pilih file PDF";
+        status.style.color = "red";
+        return;
+    }
+
+    const file = fileInput.files[0];
+    const reader = new FileReader();
+
+    reader.onload = async function(){
+        const base64 = reader.result.split(",")[1];
+        status.innerText = "⏳ Upload PDF...";
+        status.style.color = "black";
+
+        try{
+            const res = await fetch(API_UPLOAD_URL,{
+                method:"POST",
+                body: JSON.stringify({
+                    file: base64,
+                    fileName: file.name,
+                    mimeType: file.type
+                })
+            });
+
+            const data = await res.json();
+
+            if(data.success){
+                document.getElementById("linkPdf").value = data.url;
+                status.innerText = "✅ Upload berhasil";
+                status.style.color = "green";
+                fileInput.value="";
+            }else{
+                status.innerText = "❌ Upload gagal";
+                status.style.color = "red";
+            }
+        }catch{
+            status.innerText = "❌ Koneksi error";
+            status.style.color = "red";
+        }
+    };
+
+    reader.readAsDataURL(file);
+}
+
+// ===== AMBIL DATA SOP =====
+async function ambilData(){
+    const res = await fetch(API_DATA_URL);
+    dataSOP = await res.json();
+    tampilkanSOP();
+}
+
+// ===== TAMBAH SOP =====
+async function tambahSOP(){
+    const judul = document.getElementById("judul").value;
+    const kategori = document.getElementById("kategori").value;
+    const linkPdf = document.getElementById("linkPdf").value;
+    const linkVideo = document.getElementById("linkVideo").value;
+
+    if(judul === "" || linkPdf === ""){
+        alert("Judul dan PDF wajib diisi!");
+        return;
+    }
+
+    await fetch(API_DATA_URL,{
+        method:"POST",
+        body: JSON.stringify({judul,kategori,linkPdf,linkVideo})
+    });
+
+    document.getElementById("judul").value="";
+    document.getElementById("linkPdf").value="";
+    document.getElementById("linkVideo").value="";
+    document.getElementById("uploadStatus").innerText="";
+
+    ambilData();
+}
+
+// ===== TAMPILKAN SOP =====
+function tampilkanSOP(){
+    const list = document.getElementById("listSOP");
+    const keyword = document.getElementById("searchInput").value.toLowerCase();
+    list.innerHTML="";
+
+    dataSOP.forEach(item=>{
+        if(
+            item.judul.toLowerCase().includes(keyword) ||
+            item.kategori.toLowerCase().includes(keyword)
+        ){
+            const videoBtn = item.linkVideo
+                ? `<button class="video-btn" onclick="window.open('${item.linkVideo}','_blank')">Video</button>`
+                : "";
+
+            list.innerHTML += `
+            <div class="sop-item category-${item.kategori.replaceAll(" ","")}">
+                <div>
+                    <div class="title">${item.judul}</div>
+                    <small>${item.kategori}</small>
+                </div>
+                <div>
+                    ${videoBtn}
+                    <button class="view-btn" onclick="window.open('${item.linkPdf}','_blank')">PDF</button>
+                </div>
+            </div>`;
+        }
+    });
+}
+
+ambilData();
+</script>
+
+</body>
+</html>
